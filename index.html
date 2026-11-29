@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f3d2b">
+<title>Weihnachts- / Neujahrsfeier – Umfrage</title>
+<style>
+  :root {
+    --gruen: #1f3d2b; --gruen-2: #2f5a40; --rot: #b3261e; --gold: #c99a2e;
+    --bg: #f6f3ec; --karte: #ffffff; --text: #1d1d1b; --grau: #6b6b66; --linie: #e2ddd1;
+    --ok: #e6f2e8; --fehler: #fbe9e7; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  header {
+    background: linear-gradient(160deg, var(--gruen), var(--gruen-2));
+    color: #fff; padding: 28px 20px 56px; text-align: center; position: relative; overflow: hidden;
+  }
+  header::after {
+    content: "✦ ✧ ✦ ✧ ✦ ✧ ✦"; position: absolute; left: 0; right: 0; bottom: 28px;
+    color: var(--gold); letter-spacing: 10px; font-size: 12px; opacity: .8;
+  }
+  header h1 { margin: 0 0 6px; font-size: 1.55rem; line-height: 1.2; }
+  header p { margin: 0; opacity: .9; }
+  main { max-width: 640px; margin: -22px auto 40px; padding: 0 14px; position: relative; z-index: 1; }
+  .karte {
+    background: var(--karte); border-radius: var(--radius); padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04); margin-bottom: 14px;
+  }
+  .karte h2 { font-size: 1.08rem; margin: 0 0 4px; color: var(--gruen); }
+  .karte .sub { color: var(--grau); font-size: .92rem; margin: 0 0 12px; }
+  .hinweis { background: #fff8e6; border-left: 4px solid var(--gold); font-size: .93rem; }
+  .hinweis strong { color: var(--gruen); }
+  label.feld { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=text], textarea {
+    width: 100%; font: inherit; padding: 12px 14px; border: 1.5px solid var(--linie);
+    border-radius: 10px; background: #fff; color: var(--text);
+  }
+  input[type=text]:focus, textarea:focus { outline: none; border-color: var(--gruen-2); box-shadow: 0 0 0 3px rgba(47,90,64,.15); }
+  textarea { min-height: 80px; resize: vertical; }
+  .wochenende { margin-bottom: 10px; }
+  .wochenende .wt { font-size: .82rem; color: var(--grau); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px 2px; }
+  .reihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wahl {
+    display: flex; align-items: center; gap: 10px; padding: 12px; min-height: 52px;
+    border: 1.5px solid var(--linie); border-radius: 10px; cursor: pointer; user-select: none;
+    background: #fff; transition: border-color .15s, background .15s;
+  }
+  .wahl input { width: 20px; height: 20px; accent-color: var(--gruen); flex: 0 0 auto; margin: 0; }
+  .wahl:has(input:checked) { border-color: var(--gruen); background: var(--ok); }
+  .wahl.aus { opacity: .45; }
+  .wahl .klein { display: block; font-size: .8rem; color: var(--grau); }
+  .liste { display: grid; gap: 8px; }
+  .kein { margin-top: 12px; }
+  .kein .wahl:has(input:checked) { border-color: var(--rot); background: var(--fehler); }
+  .budgets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .budgets .wahl { justify-content: center; padding: 10px 6px; white-space: nowrap; gap: 6px; }
+  .versteckt { display: none !important; }
+  .einblenden { animation: ein .25s ease-out; }
+  @keyframes ein { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .mt { margin-top: 12px; }
+  button.haupt {
+    width: 100%; font: inherit; font-weight: 700; font-size: 1.05rem; padding: 15px; border: 0;
+    border-radius: 12px; background: var(--rot); color: #fff; cursor: pointer;
+  }
+  button.haupt:disabled { opacity: .6; cursor: progress; }
+  button.zweit {
+    font: inherit; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--gruen);
+    background: #fff; color: var(--gruen); cursor: pointer; font-weight: 600;
+  }
+  .meldung { padding: 12px 14px; border-radius: 10px; margin-bottom: 12px; font-size: .95rem; }
+  .meldung.fehler { background: var(--fehler); color: #7a1610; }
+  .meldung.info { background: var(--ok); color: var(--gruen); }
+  .zentriert { text-align: center; }
+  .gross { font-size: 2.6rem; margin: 4px 0; }
+  .zusammenfassung { text-align: left; background: var(--bg); border-radius: 10px; padding: 12px 14px; font-size: .95rem; margin: 12px 0; }
+  .zusammenfassung div { margin: 2px 0; }
+  .demo { background: #e8eefc; color: #23407a; font-size: .85rem; text-align: center; padding: 8px; }
+  footer { text-align: center; color: var(--grau); font-size: .8rem; padding: 0 16px 30px; }
+  .spinner { width: 34px; height: 34px; border: 3px solid var(--linie); border-top-color: var(--gruen); border-radius: 50%; margin: 10px auto; animation: dreh 1s linear infinite; }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  @media (max-width: 360px) { .reihe { grid-template-columns: 1fr; } .budgets { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="demo" class="demo versteckt">Vorschau-Modus – es wird nichts gespeichert (API_URL noch nicht eingetragen).</div>
+<header>
+  <h1 id="titel">Weihnachts- / Neujahrsfeier</h1>
+  <p id="untertitel">Umfrage wird geladen …</p>
+</header>
+
+<main>
+  <!-- Laden -->
+  <section id="v-laden" class="karte zentriert"><div class="spinner"></div><p class="sub">Einen Moment …</p></section>
+
+  <!-- Fehler beim Laden -->
+  <section id="v-ladefehler" class="karte zentriert versteckt">
+    <div class="gross">⚠️</div>
+    <h2>Umfrage konnte nicht geladen werden</h2>
+    <p class="sub">Bitte Internetverbindung prüfen und die Seite neu laden.</p>
+    <button class="zweit" onclick="location.reload()">Neu laden</button>
+  </section>
+
+  <!-- Geschlossen -->
+  <section id="v-zu" class="karte zentriert versteckt">
+    <div class="gross">🔒</div>
+    <h2>Die Umfrage ist geschlossen</h2>
+    <p class="sub" id="zu-text"></p>
+  </section>
+
+  <!-- ============ Termin-Umfrage ============ -->
+  <form id="v-termine" class="versteckt" novalidate>
+    <section class="karte hinweis">
+      <strong>Vertraulich:</strong> Deine Antwort sieht nur <span class="js-veranstalter">Gregor</span>.
+      Sie wird ausschließlich genutzt, um den Termin festzulegen und mit der Dienstplandispo abzustimmen.
+      Kolleginnen und Kollegen sehen deine Antwort nicht.<br>
+      <span class="js-frist"></span>
+    </section>
+
+    <section class="karte">
+      <label class="feld" for="name">Dein Name</label>
+      <input type="text" id="name" name="name" autocomplete="name" maxlength="60" placeholder="Vor- und Nachname">
+    </section>
+
+    <section class="karte">
+      <h2>An welchen Terminen hast du Zeit und Lust?</h2>
+      <p class="sub">Mehrfachauswahl möglich · jeweils <span class="js-uhrzeit">ab 18:00 Uhr</span></p>
+      <div id="termin-liste"></div>
+      <div class="kein">
+        <label class="wahl"><input type="checkbox" id="kein-interesse">
+          <span>Keiner der Termine passt / kein Interesse</span></label>
+      </div>
+    </section>
+
+    <div id="block-teilnahme" class="versteckt">
+      <section class="karte">
+        <h2>🎁 Wichteln?</h2>
+        <p class="sub">Möchtest du beim Wichteln mitmachen?</p>
+        <div class="reihe">
+          <label class="wahl"><input type="radio" name="wichteln" value="ja"><span>Ja, gerne</span></label>
+          <label class="wahl"><input type="radio" name="wichteln" value="nein"><span>Nein, danke</span></label>
+        </div>
+        <div id="block-budget" class="versteckt mt">
+          <p class="sub" style="margin:0">Welche Budgetgrenze fändest du gut?</p>
+          <div class="budgets" id="budget-liste"></div>
+        </div>
+      </section>
+
+      <section class="karte">
+        <h2>📍 Ort</h2>
+        <p class="sub">Vorschlag: <strong class="js-ort"></strong></p>
+        <div class="liste">
+          <label class="wahl"><input type="radio" name="ortOk" value="ja"><span>Passt mir</span></label>
+          <label class="wahl"><input type="radio" name="ortOk" value="nein"><span>Ich habe einen anderen / besseren Vorschlag</span></label>
+        </div>
+        <div id="block-vorschlag" class="versteckt mt">
+          <label class="feld" for="ortVorschlag">Dein Vorschlag</label>
+          <textarea id="ortVorschlag" maxlength="200" placeholder="Name und Ort, gern mit kurzer Begründung"></textarea>
+          <p class="sub" style="margin:6px 0 0">Alle Vorschläge kommen später in eine eigene Abstimmung.</p>
+        </div>
+      </section>
+    </div>
+
+    <div id="fehler-termine" class="meldung fehler versteckt" role="alert"></div>
+    <button type="submit" class="haupt">Antwort absenden</button>
+  </form>
+
+  <!-- ============ Ort-Abstimmung (?u=ort) ============ -->
+  <form id="v-ort" class="versteckt" novalidate>
+    <section class="karte hinweis">
+      <strong>Vertraulich:</strong> Deine Stimme sieht nur <span class="js-veranstalter">Gregor</span>.
+      Kolleginnen und Kollegen sehen deine Antwort nicht.<br>
+      <span class="js-frist"></span>
+    </section>
+    <section class="karte">
+      <label class="feld" for="ort-name">Dein Name</label>
+      <input type="text" id="ort-name" autocomplete="name" maxlength="60" placeholder="Vor- und Nachname">
+    </section>
+    <section class="karte">
+      <h2>📍 Wo soll gefeiert werden?</h2>
+      <p class="sub">Bitte einen Ort auswählen.</p>
+      <div class="liste" id="ort-liste"></div>
+    </section>
+    <div id="fehler-ort" class="meldung fehler versteckt" role="alert"></div>
+    <button type="submit" class="haupt">Stimme absenden</button>
+  </form>
+
+  <!-- Danke -->
+  <section id="v-danke" class="karte zentriert versteckt">
+    <div class="gross">🎄</div>
+    <h2>Danke, deine Antwort ist angekommen!</h2>
+    <div class="zusammenfassung" id="zusammenfassung"></div>
+    <p class="sub">Du kannst deine Antwort bis zum Ende der Frist ändern – es zählt immer die letzte.</p>
+    <button class="zweit" id="btn-aendern" type="button">Antwort ändern</button>
+  </section>
+</main>
+<footer>Fragen? Einfach bei <span class="js-veranstalter">Gregor</span> melden.</footer>
+
+<script>
+/* =================================================================
+   NUR DIESE ZEILE ANPASSEN: Web-App-URL aus Apps Script einfügen
+   ================================================================= */
+const API_URL = '';
+/* ================================================================= */
+
+const DEMO_CONFIG = {
+  ok: true, titel: 'Weihnachts- / Neujahrsfeier', veranstalter: 'Gregor',
+  frist: '2026-12-07T23:59:59+01:00', geschlossen: false, uhrzeit: 'ab 18:00 Uhr',
+  termine: ['2027-01-02','2027-01-08','2027-01-09','2027-01-15','2027-01-16','2027-01-22','2027-01-23','2027-01-29','2027-01-30'],
+  ort: { name: 'Lotus Restaurant', adresse: 'Mannheimer Str., Weinheim' },
+  budgets: ['bis 10 €','bis 15 €','bis 20 €'],
+  ortUmfrage: { aktiv: true, frist: '2026-12-14T23:59:59+01:00', geschlossen: false,
+    orte: ['Lotus Restaurant, Mannheimer Str., Weinheim', 'Beispiel-Vorschlag'] }
+};
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const modus = new URLSearchParams(location.search).get('u') === 'ort' ? 'ort' : 'termine';
+const SPEICHER = 'umfrage-feier-' + modus;
+let CFG = null;
+
+function zeige(id) {
+  ['#v-laden','#v-ladefehler','#v-zu','#v-termine','#v-ort','#v-danke'].forEach(v => $(v).classList.add('versteckt'));
+  $(id).classList.remove('versteckt');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+const speicher = {
+  lesen() { try { return JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch (e) { return null; } },
+  schreiben(v) { try { localStorage.setItem(SPEICHER, JSON.stringify(v)); } catch (e) {} }
+};
+
+function datum(iso) {
+  const [j, m, t] = iso.split('-').map(Number);
+  return new Date(j, m - 1, t);
+}
+function terminText(iso, lang) {
+  return datum(iso).toLocaleDateString('de-DE', lang
+    ? { weekday: 'long', day: '2-digit', month: 'long' }
+    : { weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+function fristText(iso) {
+  const d = new Date(iso);
+  return 'Bitte antworten bis ' + d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }) + '.';
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+async function ladeConfig() {
+  if (!API_URL) { $('#demo').classList.remove('versteckt'); return DEMO_CONFIG; }
+  const r = await fetch(API_URL + '?action=config', { cache: 'no-store' });
+  const j = await r.json();
+  if (!j.ok) throw new Error('config');
+  return j;
+}
+
+async function sende(daten) {
+  if (!API_URL) { await new Promise(r => setTimeout(r, 400)); return { ok: true, demo: true }; }
+  // text/plain → kein CORS-Preflight; Apps Script liest postData.contents
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(daten) });
+  return r.json();
+}
+
+/* ---------------- Termin-Umfrage ---------------- */
+function baueTermine() {
+  // Gruppieren nach Wochenende (Samstag/Sonntag gehören zum vorherigen Freitag)
+  const gruppen = [];
+  CFG.termine.forEach(iso => {
+    const d = datum(iso), wt = d.getDay();
+    const fr = new Date(d); fr.setDate(d.getDate() - ((wt + 2) % 7)); // Abstand zum Freitag
+    const key = fr.toDateString();
+    let g = gruppen.find(x => x.key === key);
+    if (!g) { g = { key, fr, termine: [] }; gruppen.push(g); }
+    g.termine.push(iso);
+  });
+  $('#termin-liste').innerHTML = gruppen.map(g => {
+    const kurz = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+    const letzte = datum(g.termine[g.termine.length - 1]);
+    const titel = 'Wochenende ' + kurz(datum(g.termine[0])) +
+      (g.termine.length > 1 ? ' – ' + kurz(letzte) : '');
+    return '<div class="wochenende"><p class="wt">' + titel + '</p><div class="reihe">' +
+      g.termine.map(iso => {
+        const neujahr = iso.slice(5) === '01-01';
+        return '<label class="wahl"><input type="checkbox" name="termin" value="' + iso + '"><span>' +
+          esc(terminText(iso, true)) + (neujahr ? '<span class="klein">Neujahr</span>' : '') + '</span></label>';
+      }).join('') + '</div></div>';
+  }).join('');
+  $('#budget-liste').innerHTML = CFG.budgets.map(b =>
+    '<label class="wahl"><input type="radio" name="budget" value="' + esc(b) + '"><span>' + esc(b) + '</span></label>').join('');
+}
+
+function aktualisiereTermine() {
+  const kein = $('#kein-interesse').checked;
+  $$('input[name=termin]').forEach(c => {
+    c.disabled = kein;
+    if (kein) c.checked = false;
+    c.closest('.wahl').classList.toggle('aus', kein);
+  });
+  const anyTermin = $$('input[name=termin]:checked').length > 0;
+  toggle('#block-teilnahme', anyTermin);
+  const w = ($('input[name=wichteln]:checked') || {}).value;
+  toggle('#block-budget', w === 'ja');
+  const o = ($('input[name=ortOk]:checked') || {}).value;
+  toggle('#block-vorschlag', o === 'nein');
+}
+function toggle(sel, an) {
+  const el = $(sel), war = el.classList.contains('versteckt');
+  el.classList.toggle('versteckt', !an);
+  if (an && war) { el.classList.remove('einblenden'); void el.offsetWidth; el.classList.add('einblenden'); }
+}
+
+function sammleTermine() {
+  const kein = $('#kein-interesse').checked;
+  const termine = $$('input[name=termin]:checked').map(c => c.value);
+  const d = { typ: 'termine', name: $('#name').value.trim(), keinInteresse: kein, termine };
+  if (!kein && termine.length) {
+    d.wichteln = ($('input[name=wichteln]:checked') || {}).value || '';
+    d.budget = d.wichteln === 'ja' ? (($('input[name=budget]:checked') || {}).value || '') : '';
+    d.ortOk = ($('input[name=ortOk]:checked') || {}).value || '';
+    d.ortVorschlag = d.ortOk === 'nein' ? $('#ortVorschlag').value.trim() : '';
+  }
+  return d;
+}
+function pruefeTermine(d) {
+  if (d.name.length < 2) return ['Bitte deinen Namen eintragen.', '#name'];
+  if (!d.keinInteresse && !d.termine.length) return ['Bitte mindestens einen Termin oder „kein Interesse“ wählen.', '#termin-liste'];
+  if (d.keinInteresse) return null;
+  if (!d.wichteln) return ['Bitte die Frage zum Wichteln beantworten.', '#block-teilnahme'];
+  if (d.wichteln === 'ja' && !d.budget) return ['Bitte eine Budgetgrenze wählen.', '#block-budget'];
+  if (!d.ortOk) return ['Bitte die Frage zum Ort beantworten.', '.js-ort'];
+  if (d.ortOk === 'nein' && d.ortVorschlag.length < 3) return ['Bitte deinen Ortsvorschlag eintragen.', '#ortVorschlag'];
+  return null;
+}
+function fuelleTermine(d) {
+  $('#name').value = d.name || '';
+  $('#kein-interesse').checked = !!d.keinInteresse;
+  $$('input[name=termin]').forEach(c => { c.checked = (d.termine || []).includes(c.value); });
+  const setRadio = (n, v) => $$('input[name=' + n + ']').forEach(r => { r.checked = r.value === v; });
+  setRadio('wichteln', d.wichteln); setRadio('budget', d.budget); setRadio('ortOk', d.ortOk);
+  $('#ortVorschlag').value = d.ortVorschlag || '';
+  aktualisiereTermine();
+}
+function zusammenfassungTermine(d) {
+  if (d.keinInteresse) return '<div><b>' + esc(d.name) + '</b></div><div>Kein Interesse an den Terminen.</div>';
+  return '<div><b>' + esc(d.name) + '</b></div>' +
+    '<div>Termine: ' + d.termine.map(t => esc(terminText(t))).join(', ') + '</div>' +
+    '<div>Wichteln: ' + (d.wichteln === 'ja' ? 'ja (' + esc(d.budget) + ')' : 'nein') + '</div>' +
+    '<div>Ort: ' + (d.ortOk === 'ja' ? 'passt' : 'Vorschlag – ' + esc(d.ortVorschlag)) + '</div>';
+}
+
+/* ---------------- Ort-Abstimmung ---------------- */
+function baueOrt() {
+  $('#ort-liste').innerHTML = CFG.ortUmfrage.orte.map(o =>
+    '<label class="wahl"><input type="radio" name="ort" value="' + esc(o) + '"><span>' + esc(o) + '</span></label>').join('');
+}
+function sammleOrt() {
+  return { typ: 'ort', name: $('#ort-name').value.trim(), ort: ($('input[name=ort]:checked') || {}).value || '' };
+}
+function pruefeOrt(d) {
+  if (d.name.length < 2) return ['Bitte deinen Namen eintragen.', '#ort-name'];
+  if (!d.ort) return ['Bitte einen Ort auswählen.', '#ort-liste'];
+  return null;
+}
+function fuelleOrt(d) {
+  $('#ort-name').value = d.name || '';
+  $$('input[name=ort]').forEach(r => { r.checked = r.value === d.ort; });
+}
+
+/* ---------------- Ablauf ---------------- */
+function fehler(box, text, ziel) {
+  const el = $(box);
+  el.textContent = text; el.classList.remove('versteckt');
+  const z = ziel && $(ziel);
+  (z || el).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (z && z.focus && /INPUT|TEXTAREA/.test(z.tagName)) z.focus({ preventScroll: true });
+}
+
+function verbinde(formSel, fehlerBox, sammle, pruefe, zusammenfassung) {
+  $(formSel).addEventListener('submit', async ev => {
+    ev.preventDefault();
+    $(fehlerBox).classList.add('versteckt');
+    const d = sammle();
+    const p = pruefe(d);
+    if (p) return fehler(fehlerBox, p[0], p[1]);
+    const btn = $(formSel + ' button[type=submit]');
+    btn.disabled = true; const alt = btn.textContent; btn.textContent = 'Wird gesendet …';
+    try {
+      const r = await sende(d);
+      if (!r.ok) throw new Error(r.fehler || 'Fehler');
+      speicher.schreiben(d);
+      $('#zusammenfassung').innerHTML = zusammenfassung(d);
+      zeige('#v-danke');
+    } catch (e) {
+      fehler(fehlerBox, e.message && e.message !== 'Failed to fetch' ? e.message
+        : 'Senden fehlgeschlagen – bitte Internetverbindung prüfen und nochmal versuchen.');
+    } finally {
+      btn.disabled = false; btn.textContent = alt;
+    }
+  });
+}
+
+(async function start() {
+  try { CFG = await ladeConfig(); }
+  catch (e) { $('#untertitel').textContent = ''; zeige('#v-ladefehler'); return; }
+
+  $('#titel').textContent = CFG.titel;
+  $$('.js-veranstalter').forEach(e => e.textContent = CFG.veranstalter);
+  $$('.js-uhrzeit').forEach(e => e.textContent = CFG.uhrzeit);
+  $$('.js-ort').forEach(e => e.textContent = CFG.ort.name + ', ' + CFG.ort.adresse);
+
+  const alt = speicher.lesen();
+
+  if (modus === 'ort') {
+    const ou = CFG.ortUmfrage;
+    $('#untertitel').textContent = 'Abstimmung über den Ort';
+    $$('.js-frist').forEach(e => e.textContent = fristText(ou.frist));
+    if (!ou.aktiv) { $('#zu-text').textContent = 'Die Ort-Abstimmung ist noch nicht freigeschaltet.'; return zeige('#v-zu'); }
+    if (ou.geschlossen) { $('#zu-text').textContent = 'Vielen Dank an alle, die abgestimmt haben.'; return zeige('#v-zu'); }
+    baueOrt();
+    verbinde('#v-ort', '#fehler-ort', sammleOrt, pruefeOrt,
+      d => '<div><b>' + esc(d.name) + '</b></div><div>Ort: ' + esc(d.ort) + '</div>');
+    $('#btn-aendern').onclick = () => zeige('#v-ort');
+    if (alt) {
+      fuelleOrt(alt);
+      $('#zusammenfassung').innerHTML = '<div><b>' + esc(alt.name) + '</b></div><div>Ort: ' + esc(alt.ort) + '</div>';
+      return zeige('#v-danke');
+    }
+    return zeige('#v-ort');
+  }
+
+  $('#untertitel').textContent = 'Freitag oder Samstag im Januar · ' + CFG.uhrzeit;
+  $$('.js-frist').forEach(e => e.textContent = fristText(CFG.frist));
+  if (CFG.geschlossen) { $('#zu-text').textContent = 'Vielen Dank an alle, die mitgemacht haben.'; return zeige('#v-zu'); }
+
+  baueTermine();
+  $('#v-termine').addEventListener('change', () => { aktualisiereTermine(); $('#fehler-termine').classList.add('versteckt'); });
+  verbinde('#v-termine', '#fehler-termine', sammleTermine, pruefeTermine, zusammenfassungTermine);
+  $('#btn-aendern').onclick = () => zeige('#v-termine');
+  if (alt) {
+    fuelleTermine(alt);
+    $('#zusammenfassung').innerHTML = zusammenfassungTermine(alt);
+    return zeige('#v-danke');
+  }
+  zeige('#v-termine');
+})();
+</script>
+</body>
+</html>
