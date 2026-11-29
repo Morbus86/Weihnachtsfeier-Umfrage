@@ -29,9 +29,16 @@ Im Repo steht nur die API-URL, keine Daten. Ergebnisse auslesen kann man darübe
 - **Antworten (roh)**: alle Einsendungen mit Zeitstempel (Verlauf).
 - Doppelte Namen: Die letzte Antwort zählt. Groß-/Kleinschreibung wird ignoriert, Tippvarianten wie „Tom“ und „Thomas“ aber nicht.
 
+## E-Mail-Benachrichtigung
+- **Zwischenstand:** täglich gegen 20 Uhr, aber nur, wenn neue Antworten dazugekommen sind. Die Mail nennt, wer neu abgestimmt hat.
+- **Endergebnis:** am 08.12. gegen 00:15 Uhr (15 Min. nach Fristende). Danach hören die Zwischenstand-Mails auf.
+- Einrichten: Code einfügen und speichern, Testzeilen löschen, dann **`mailEinrichten`** einmal ausführen und die Berechtigung erteilen. Das Protokoll zeigt Empfänger und Zeitpunkte.
+- Zum Ausprobieren gibt es **`testMail`**: sendet sofort eine Mail mit dem aktuellen Stand.
+- Andere Empfängeradresse: `CONFIG.mail.an` setzen und `mailEinrichten` erneut ausführen.
+
 ## Änderungen (Termine, Frist, Ort)
 Den `CONFIG`-Block oben in `Code.gs` anpassen. Danach **Bereitstellen → Bereitstellungen verwalten → Stift → Version: Neue Version → Bereitstellen**.
-Die URL bleibt gleich, und `index.html` muss nicht angefasst werden.
+Die URL bleibt gleich, und `index.html` muss nicht angefasst werden. Wenn sich die Frist ändert, zusätzlich `mailEinrichten` erneut ausführen.
 
 ## Später: Abstimmung über den Ort
 1. In `CONFIG.ortUmfrage`: `aktiv: true`, die Frist setzen und die Orte eintragen (aus der Auswertung übernehmen).

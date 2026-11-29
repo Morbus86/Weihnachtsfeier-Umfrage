@@ -28,6 +28,13 @@ const CONFIG = {
   ort: { name: 'Lotus Restaurant', adresse: 'Mannheimer Str., Weinheim' },
   budgets: ['bis 10 €', 'bis 15 €', 'bis 20 €'],
 
+  // ---- E-Mail-Benachrichtigung ----
+  // an: leer = dein Google-Konto. Nach Änderung: mailEinrichten() erneut ausführen.
+  mail: {
+    an: '',
+    zwischenstandUhr: 20   // tägliche Zwischenstand-Mail (nur bei neuen Antworten)
+  },
+
   // ---- Zweite Umfrage: Abstimmung über den Ort (später) ----
   // aktiv auf true setzen, Orte eintragen, neue Version bereitstellen.
   // Link dafür: <deine-Seite>/?u=ort
@@ -319,6 +326,142 @@ function ortAuswertungAktualisieren() {
   sh.autoResizeColumns(1, 3);
 }
 
+// ------------------------- E-Mail -------------------------------
+
+/**
+ * EINMAL manuell im Editor ausführen (und nach Änderung von CONFIG.frist/mail):
+ * legt die Zeitpläne an und fragt die Mail-Berechtigung ab.
+ */
+function mailEinrichten() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (['zwischenstandMail', 'endergebnisMail'].indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t);
+  });
+  const ende = new Date(new Date(CONFIG.frist).getTime() + 15 * 60 * 1000);
+  if (ende > new Date()) {
+    ScriptApp.newTrigger('endergebnisMail').timeBased().at(ende).create();
+    ScriptApp.newTrigger('zwischenstandMail').timeBased()
+      .everyDays(1).atHour(CONFIG.mail.zwischenstandUhr).inTimezone(TZ).create();
+  }
+  // aktuellen Stand als "bereits gemeldet" merken
+  PropertiesService.getScriptProperties().setProperty('GEMELDET', String(anzahlRoh_()));
+  console.log('Mail an: ' + mailAn_() + ' | Endergebnis am ' +
+    Utilities.formatDate(ende, TZ, 'dd.MM.yyyy HH:mm') + ' | Zwischenstand täglich ca. ' +
+    CONFIG.mail.zwischenstandUhr + ':00 Uhr (nur bei neuen Antworten)');
+}
+
+/** Zum Ausprobieren: schickt sofort eine Mail mit dem aktuellen Stand. */
+function testMail() {
+  sendeAuswertungsMail_('test', []);
+  console.log('Testmail an ' + mailAn_() + ' gesendet.');
+}
+
+function zwischenstandMail() {
+  if (new Date() > new Date(CONFIG.frist)) return; // nach Frist übernimmt endergebnisMail
+  const props = PropertiesService.getScriptProperties();
+  const gemeldet = Number(props.getProperty('GEMELDET') || 0);
+  const anzahl = anzahlRoh_();
+  if (anzahl <= gemeldet) return; // nichts Neues → keine Mail
+  const neu = rohZeilen_().slice(gemeldet).map(r => String(r[1]));
+  sendeAuswertungsMail_('zwischenstand', neu);
+  props.setProperty('GEMELDET', String(anzahl));
+}
+
+function endergebnisMail() {
+  auswertungAktualisieren();
+  sendeAuswertungsMail_('ende', []);
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'zwischenstandMail') ScriptApp.deleteTrigger(t);
+  });
+}
+
+function sendeAuswertungsMail_(art, neu) {
+  const ss = getSS_();
+  const a = baueAuswertung_(rohZeilen_(), CONFIG);
+  const m = baueMail_(a, CONFIG, art, neu, ss.getUrl());
+  MailApp.sendEmail({ to: mailAn_(), subject: m.betreff, body: m.text, htmlBody: m.html, name: 'Feier-Umfrage' });
+}
+
+function mailAn_() {
+  return CONFIG.mail.an || Session.getEffectiveUser().getEmail();
+}
+
+function rohZeilen_() {
+  const roh = getSS_().getSheetByName(SHEET_ROH);
+  return roh && roh.getLastRow() > 1 ? roh.getRange(2, 1, roh.getLastRow() - 1, 9).getValues() : [];
+}
+
+function anzahlRoh_() {
+  const roh = getSS_().getSheetByName(SHEET_ROH);
+  return roh ? Math.max(0, roh.getLastRow() - 1) : 0;
+}
+
+function html_(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Baut Betreff, Text- und HTML-Inhalt (pure, testbar). */
+function baueMail_(a, cfg, art, neu, sheetUrl) {
+  const nT = cfg.termine.length;
+  const personen = a.zeilen;
+  const zusagen = personen.filter(z => z[2] === 'ja');
+  const absagen = personen.filter(z => z[2] !== 'ja');
+  const zahlen = a.summe.slice(3, 3 + nT);
+  const max = Math.max.apply(null, zahlen.concat([0]));
+  const beste = max > 0 ? cfg.termine.filter((t, i) => zahlen[i] === max).map(terminLabel_) : [];
+  const rangliste = cfg.termine.map((t, i) => ({ l: terminLabel_(t), n: zahlen[i] }))
+    .sort((x, y) => y.n - x.n);
+  const gewählt = z => cfg.termine.filter((t, i) => z[3 + i] === '✔').map(terminLabel_).join(', ');
+  const W = 3 + nT; // Index Wichteln
+
+  const betreff = (art === 'ende' ? '🎄 Endergebnis' : art === 'test' ? 'Test' : 'Zwischenstand') +
+    ' Feier-Umfrage: ' + personen.length + ' Antworten' +
+    (beste.length ? ', Favorit ' + beste.join(' / ') + ' (' + max + ')' : '');
+
+  const txt = [];
+  if (art === 'zwischenstand' && neu.length) txt.push('Neu seit der letzten Mail: ' + neu.join(', '), '');
+  if (art === 'ende') txt.push('Die Umfrage ist beendet.', '');
+  txt.push('Antworten: ' + personen.length + ' (Zusagen ' + zusagen.length + ', kein Interesse ' + absagen.length + ')');
+  txt.push('Bester Termin: ' + (beste.length ? beste.join(' / ') + ' mit ' + max + ' Zusagen' : '–'), '');
+  txt.push('Zusagen pro Termin:');
+  rangliste.forEach(r => txt.push('  ' + r.l + ': ' + r.n));
+  txt.push('', 'Wichteln: ' + a.summe[W], 'Budget: ' + a.summe[W + 1], 'Ort Lotus ok: ' + a.summe[W + 2], '');
+  txt.push('Wer hat was gewählt:');
+  personen.forEach(z => txt.push('  ' + z[0] + ': ' + (z[2] === 'ja'
+    ? gewählt(z) + ' | Wichteln ' + (z[W] || '–') + (z[W + 1] ? ' (' + z[W + 1] + ')' : '') +
+      ' | Ort ' + (z[W + 2] === 'ja' ? 'ok' : 'Vorschlag: ' + z[W + 3])
+    : 'kein Interesse')));
+  if (a.vorschläge.length) {
+    txt.push('', 'Ortsvorschläge:');
+    a.vorschläge.forEach(v => txt.push('  ' + v[0] + ' (' + v[1] + ')'));
+  }
+  txt.push('', 'Sheet: ' + sheetUrl);
+
+  const td = 'style="padding:4px 8px;border-bottom:1px solid #e2ddd1;vertical-align:top"';
+  const th = 'style="padding:4px 8px;text-align:left;background:#e8f0e8"';
+  let h = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1d1d1b">';
+  if (art === 'zwischenstand' && neu.length) h += '<p><b>Neu seit der letzten Mail:</b> ' + html_(neu.join(', ')) + '</p>';
+  if (art === 'ende') h += '<p><b>Die Umfrage ist beendet.</b></p>';
+  h += '<p>Antworten: <b>' + personen.length + '</b> (Zusagen ' + zusagen.length + ', kein Interesse ' + absagen.length + ')<br>' +
+    'Bester Termin: <b style="color:#1f3d2b">' + (beste.length ? html_(beste.join(' / ')) + ' mit ' + max + ' Zusagen' : '–') + '</b></p>';
+  h += '<table style="border-collapse:collapse"><tr><th ' + th + '>Termin</th><th ' + th + '>Zusagen</th></tr>' +
+    rangliste.map(r => '<tr' + (r.n === max && max > 0 ? ' style="background:#b7e1b7"' : '') + '><td ' + td + '>' +
+      html_(r.l) + '</td><td ' + td + '>' + r.n + '</td></tr>').join('') + '</table>';
+  h += '<p>Wichteln: ' + html_(a.summe[W]) + '<br>Budget: ' + html_(a.summe[W + 1]) +
+    '<br>Ort Lotus ok: ' + html_(a.summe[W + 2]) + '</p>';
+  h += '<table style="border-collapse:collapse"><tr><th ' + th + '>Name</th><th ' + th + '>Termine</th><th ' + th +
+    '>Wichteln</th><th ' + th + '>Ort</th></tr>' + personen.map(z => '<tr><td ' + td + '>' + html_(z[0]) + '</td>' +
+      (z[2] === 'ja'
+        ? '<td ' + td + '>' + html_(gewählt(z)) + '</td><td ' + td + '>' + html_((z[W] || '–') + (z[W + 1] ? ' (' + z[W + 1] + ')' : '')) +
+          '</td><td ' + td + '>' + (z[W + 2] === 'ja' ? 'ok' : html_('Vorschlag: ' + z[W + 3])) + '</td>'
+        : '<td ' + td + ' colspan="3"><i>kein Interesse</i></td>') + '</tr>').join('') + '</table>';
+  if (a.vorschläge.length) {
+    h += '<p><b>Ortsvorschläge:</b><br>' + a.vorschläge.map(v => html_(v[0]) + ' <span style="color:#6b6b66">(' + html_(v[1]) + ')</span>').join('<br>') + '</p>';
+  }
+  h += '<p><a href="' + html_(sheetUrl) + '">Ergebnis-Sheet öffnen</a></p></div>';
+  return { betreff, text: txt.join('\n'), html: h };
+}
+
 // ------------------------- Helfer -------------------------------
 
 function getSS_() {
@@ -347,5 +490,5 @@ function safeToast_(ss, msg) {
 
 // Für Node-Tests (in Apps Script ohne Wirkung)
 if (typeof module !== 'undefined') {
-  module.exports = { CONFIG, validiereTermine_, validiereOrt_, baueAuswertung_, zelle_, terminLabel_, publicConfig_ };
+  module.exports = { CONFIG, baueMail_, validiereTermine_, validiereOrt_, baueAuswertung_, zelle_, terminLabel_, publicConfig_ };
 }
