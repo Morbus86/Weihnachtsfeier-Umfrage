@@ -50,8 +50,17 @@ const TZ = 'Europe/Berlin';
 
 /** Einmal manuell im Editor ausführen: legt Blätter an + fragt Berechtigung ab. */
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  PropertiesService.getScriptProperties().setProperty('SS_ID', ss.getId());
+  const props = PropertiesService.getScriptProperties();
+  // Gebundenes Skript (aus dem Sheet geöffnet) → dieses Sheet.
+  // Eigenständiges Skript → einmalig ein neues Ergebnis-Sheet anlegen.
+  let ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    const id = props.getProperty('SS_ID');
+    ss = id ? SpreadsheetApp.openById(id)
+            : SpreadsheetApp.create('Weihnachtsfeier-Umfrage – Ergebnisse');
+  }
+  props.setProperty('SS_ID', ss.getId());
+  console.log('Ergebnis-Sheet: ' + ss.getUrl());
   ensureSheet_(ss, SHEET_ROH, ['Zeitstempel', 'Name', 'Name (normalisiert)', 'Teilnahme',
     'Termine', 'Wichteln', 'Budget', 'Ort OK?', 'Ortsvorschlag']);
   ensureSheet_(ss, SHEET_ORT_ROH, ['Zeitstempel', 'Name', 'Name (normalisiert)', 'Ort']);
