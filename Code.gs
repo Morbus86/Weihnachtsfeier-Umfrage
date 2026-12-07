@@ -212,7 +212,7 @@ function speichereTermine_(d) {
   sh.appendRow([
     new Date(), zelle_(v.name), zelle_(normName_(v.name)),
     v.keinInteresse ? 'kein Interesse' : 'ja',
-    v.termine.join(', '), v.wichteln, v.budget, v.ortOk, zelle_(v.ortVorschlag)
+    v.termine.length ? "'" + v.termine.join(', ') : '', v.wichteln, v.budget, v.ortOk, zelle_(v.ortVorschlag)
   ]);
   auswertungAktualisieren();
   return { ok: true };
@@ -246,13 +246,26 @@ function terminLabel_(iso) {
 }
 
 /** Baut die Auswertungstabelle (pure, testbar). */
-function baueAuswertung_(rohZeilen, cfg) {
+/**
+ * Liest die Termin-Zelle robust: Google Sheets wandelt einen EINZELNEN
+ * Termin ("2027-01-08") beim Speichern automatisch in ein Datum um.
+ * Mehrere Termine ("2027-01-08, 2027-01-09") bleiben Text.
+ */
+function terminKeys_(v, tz) {
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    if (typeof Utilities !== 'undefined') return [Utilities.formatDate(v, tz || TZ, 'yyyy-MM-dd')];
+    return [v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2)];
+  }
+  return String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+}
+
+function baueAuswertung_(rohZeilen, cfg, tz) {
   const personen = letzteProName_(rohZeilen, 2);
   const kopf = ['Name', 'Letzte Antwort', 'Teilnahme']
     .concat(cfg.termine.map(terminLabel_))
     .concat(['Wichteln', 'Budget', 'Ort OK?', 'Ortsvorschlag']);
   const zeilen = personen.map(r => {
-    const gewählt = String(r[4] || '').split(',').map(s => s.trim());
+    const gewählt = terminKeys_(r[4], tz);
     return [r[1], r[0], r[3]]
       .concat(cfg.termine.map(t => gewählt.indexOf(t) > -1 ? '✔' : ''))
       .concat([r[5], r[6], r[7], r[8]]);
@@ -274,7 +287,7 @@ function auswertungAktualisieren() {
   const roh = ss.getSheetByName(SHEET_ROH);
   const daten = roh && roh.getLastRow() > 1
     ? roh.getRange(2, 1, roh.getLastRow() - 1, 9).getValues() : [];
-  const a = baueAuswertung_(daten, CONFIG);
+  const a = baueAuswertung_(daten, CONFIG, ss.getSpreadsheetTimeZone());
 
   const sh = ss.getSheetByName(SHEET_AUSW) || ss.insertSheet(SHEET_AUSW);
   sh.clear();
@@ -349,10 +362,10 @@ function mailEinrichten() {
     CONFIG.mail.zwischenstandUhr + ':00 Uhr (nur bei neuen Antworten)');
 }
 
-/** Zum Ausprobieren: schickt sofort eine Mail mit dem aktuellen Stand. */
+/** Schickt sofort eine Mail mit dem aktuellen Stand (ändert keine Zeitpläne). */
 function testMail() {
   sendeAuswertungsMail_('test', []);
-  console.log('Testmail an ' + mailAn_() + ' gesendet.');
+  console.log('Mail mit aktuellem Stand an ' + mailAn_() + ' gesendet.');
 }
 
 function zwischenstandMail() {
@@ -376,7 +389,7 @@ function endergebnisMail() {
 
 function sendeAuswertungsMail_(art, neu) {
   const ss = getSS_();
-  const a = baueAuswertung_(rohZeilen_(), CONFIG);
+  const a = baueAuswertung_(rohZeilen_(), CONFIG, ss.getSpreadsheetTimeZone());
   const m = baueMail_(a, CONFIG, art, neu, ss.getUrl());
   MailApp.sendEmail({ to: mailAn_(), subject: m.betreff, body: m.text, htmlBody: m.html, name: 'Feier-Umfrage' });
 }
@@ -414,7 +427,7 @@ function baueMail_(a, cfg, art, neu, sheetUrl) {
   const gewählt = z => cfg.termine.filter((t, i) => z[3 + i] === '✔').map(terminLabel_).join(', ');
   const W = 3 + nT; // Index Wichteln
 
-  const betreff = (art === 'ende' ? '🎄 Endergebnis' : art === 'test' ? 'Test' : 'Zwischenstand') +
+  const betreff = (art === 'ende' ? '🎄 Endergebnis' : art === 'test' ? 'Aktueller Stand' : 'Zwischenstand') +
     ' Feier-Umfrage: ' + personen.length + ' Antworten' +
     (beste.length ? ', Favorit ' + beste.join(' / ') + ' (' + max + ')' : '');
 
@@ -490,5 +503,5 @@ function safeToast_(ss, msg) {
 
 // Für Node-Tests (in Apps Script ohne Wirkung)
 if (typeof module !== 'undefined') {
-  module.exports = { CONFIG, baueMail_, validiereTermine_, validiereOrt_, baueAuswertung_, zelle_, terminLabel_, publicConfig_ };
+  module.exports = { CONFIG, baueMail_, terminKeys_, validiereTermine_, validiereOrt_, baueAuswertung_, zelle_, terminLabel_, publicConfig_ };
 }
